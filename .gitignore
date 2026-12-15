@@ -1,0 +1,25 @@
+# Python / environment
+.venv/
+__pycache__/
+*.pyc
+
+# Local data: database, downloaded exchange PDFs (RHPs, anchor reports), backups.
+# Not committed: large, rebuilt by backfill_history.py, and exchange data must not be redistributed.
+data/
+*.db
+*.db-journal
+*.pdf
+
+# Runtime output
+logs/
+reports/output/
+
+# Secrets (none used today; keep it that way)
+.streamlit/secrets.toml
+.env
+
+# Editor / OS
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini

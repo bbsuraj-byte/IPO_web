@@ -1,0 +1,14 @@
+[browser]
+gatherUsageStats = false
+
+[server]
+headless = false
+address = "localhost"
+
+[theme]
+base = "light"
+primaryColor = "#7C9CF5"              # soft periwinkle (buttons, sliders, links)
+backgroundColor = "#FBFCFF"           # near-white with a hint of blue
+secondaryBackgroundColor = "#EEF3FF"  # pale blue (sidebar, inputs)
+textColor = "#374151"                 # soft slate grey - readable, not black
+font = "sans serif"

@@ -1,0 +1,12 @@
+streamlit
+pandas
+plotly
+requests
+beautifulsoup4
+lxml
+pypdf
+yfinance
+pypdfium2
+winocr
+cryptography
+winotify
