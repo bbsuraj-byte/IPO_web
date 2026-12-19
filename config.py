@@ -59,19 +59,25 @@ AUTO_MATCH_PREFIX = True
 FUZZY_SUGGEST_THRESHOLD = 0.82
 
 # --- Scoring (initial model - calibrate with the Backtest page) -------------
-MODEL_VERSION = "v4"   # v4: anchor 24 -> 18, QIB 24 -> 30 (12 Dec 2026)
+MODEL_VERSION = "v5"   # v5: the score measures demand; valuation & governance became checks (19 Dec 2026)
 SCORE_WEIGHTS = {            # must add up to 100
-    # GMP is no longer used (SEBI's 23 Nov 2026 advisory), removed in v3.
-    # v4: QIB subscription predicted listing returns far better than the anchor book in
-    # the backtest (rank correlation +0.76 vs +0.18), so 6 points moved from anchor to QIB.
-    # Same 126 listed IPOs: score-return rank correlation +0.742 (v3) -> +0.755 (v4).
-    "anchor": 18,            # anchor book quality: watchlist + trusted share of the book
-    "qib": 30,               # QIB subscription
-    "bnii": 18,              # big HNI (bids above Rs 10 lakh); falls back to total NII
-    "valuation": 17,         # issue P/E vs SAME-SIZE listed peers (from RHP)
-    "governance": 12,        # promoter / company litigation & red flags (from RHP)
-    "retail": 5,             # retail subscription
+    # v5 (19 Dec 2026), tested on 134 listed IPOs (Nov 2025 - Dec 2026):
+    # - Subscription is what predicted listing gains: rank correlation with the listing-day return
+    #   QIB +0.76, big HNI +0.70, retail +0.64; the anchor book adds a little beyond them (+0.19).
+    # - Valuation and governance were in the RHP for only ~15 listed IPOs, so they could not be
+    #   tested, and they moved scores both ways at random (Atomberg/Lalbaba got 0 of 17 for
+    #   valuation and listed +31%/+26%). They are now CHECKS shown next to the score, not points;
+    #   a governance red flag (manual fraud flag, SEBI action against promoters) overrides the band.
+    # - Issue size was tested too: once the multiples are known it adds nothing (-0.01).
+    # Rank correlation of the score with listing gains: v4 +0.748 -> v5 +0.773; bands below.
+    # v4 weights were anchor 18, qib 30, bnii 18, valuation 17, governance 12, retail 5.
+    "qib": 50,               # QIB subscription
+    "bnii": 30,              # big HNI (bids above Rs 10 lakh); falls back to total NII
+    "retail": 10,            # retail subscription
+    "anchor": 10,            # anchor book quality: watchlist + trusted share of the book
 }
+# Point scales of the two checks shown beside the score (not added to it).
+CHECK_SCALE = {"valuation": 17, "governance": 12}
 # Subscription multiple that earns full points (log scale from 1x).
 FULL_POINTS_AT = {"qib": 100.0, "bnii": 75.0, "nii": 50.0, "retail": 20.0}
 
@@ -119,15 +125,29 @@ BIDDING_FINAL_TIME = "17:00"
 # Uses the latest subscription figures NSE published on the close date between these times
 # (the hourly subscription task collects them). Applications must be in before 5 PM.
 DECISION_WINDOW = ("13:00", "16:00")
-# Below this share of available weight the score is shown as "Insufficient data".
-MIN_WEIGHT_FOR_BAND = 65
+# Below this share of available weight there is no score: QIB and big-HNI figures are needed.
+MIN_WEIGHT_FOR_BAND = 80
 
+# Bands set from the listing results (v5 score at bidding close, 134 listed IPOs; the same
+# pattern held in Nov 2025-Sep 2026 and Sep-Dec 2026):
+#   >= 80: listed in profit 90%, median +31%, gain >= 15% in 80%
+#   60-80: profit 80%, median +15%, gain >= 15% in half
+#   20-60: profit 70%, median +5%, gain >= 15% almost never
+#   <  20: profit 30%, median 0%, a loss of 5% or more in 30%
 SCORE_BANDS = [   # (min normalized score, label)
-    (85, "Strong screening candidate"),
-    (65, "Watch closely"),
-    (45, "Higher risk / weak signal"),
-    (0, "Avoid candidate"),
+    (80, "Strong demand"),
+    (60, "Good demand"),
+    (20, "Modest demand"),
+    (0, "Weak demand"),
 ]
+BAND_MEANING = {
+    "Strong demand": "past IPOs here: 9 in 10 listed in profit, median gain +31%",
+    "Good demand": "past IPOs here: 8 in 10 listed in profit, median gain +15%",
+    "Modest demand": "past IPOs here: 7 in 10 listed in profit, but small gains (median +5%)",
+    "Weak demand": "past IPOs here: 3 in 10 listed in profit, median 0%; 3 in 10 lost 5% or more",
+}
+RED_FLAG_BAND = "Red flag – check first"
+WAITING_BAND = "Waiting for bidding data"
 
 DISCLAIMER = (
     "Personal research tool, not investment advice; the author is not a SEBI-registered "

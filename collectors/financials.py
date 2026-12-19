@@ -145,14 +145,25 @@ def _descending(text: str) -> bool:
     return desc >= asc
 
 
+# Tables of ANOTHER company (an acquired business, a subsidiary on its own) sit right after text like
+# "Garg Duplex has, in the past, incurred losses ... prior to the Acquisition. The following table sets out
+# Garg Duplex's ...". Rows within this distance after such text are not the issuer's figures.
+_OTHER_ENTITY = re.compile(r"(?i)\bacquisition\b|\bacquired\b|\bour\s+(?:material\s+)?subsidiar(?:y|ies)\b(?!\s+and\b)")
+_OTHER_ENTITY_WINDOW = 350
+
+
 def _collect(pages, desc):
     doc_unit = _unit_on("\n".join(pages)) or "million"
     cand = defaultdict(list)   # metric -> [(values, page, unit)]
     for pno, pg in enumerate(pages, start=1):
         page_unit = _unit_on(pg) or doc_unit
+        pos = 0
         for raw in pg.splitlines():
+            start, pos = pos, pos + len(raw) + 1
             line = re.sub(r"\s{2,}", " ", raw.strip())
             if _SKIP.search(line[:70]):
+                continue
+            if _OTHER_ENTITY.search(pg[max(0, start - _OTHER_ENTITY_WINDOW):start]):
                 continue
             for key, (pat, kind) in METRICS.items():
                 lab = re.match(rf"(?i){pat}(?![a-z])", line)

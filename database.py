@@ -166,6 +166,17 @@ CREATE TABLE IF NOT EXISTS anchor_name_link (
     PRIMARY KEY (variant, canonical)
 );
 
+-- Plain-language 'What the company does', rewritten from the RHP's "Our Business" chapter.
+-- Shown instead of the auto-extracted RHP sentences (rhp_analysis.business) when present.
+-- sections = JSON list of [heading, [bullet, ...]]. The monitor never writes this table.
+CREATE TABLE IF NOT EXISTS business_summary (
+    ipo_id INTEGER PRIMARY KEY REFERENCES ipo(ipo_id),
+    one_line TEXT NOT NULL,
+    sections TEXT,
+    source TEXT,
+    written_at TEXT
+);
+
 CREATE TABLE IF NOT EXISTS anchor_document (
     ipo_id INTEGER PRIMARY KEY REFERENCES ipo(ipo_id) ON DELETE CASCADE,
     url TEXT,
@@ -193,16 +204,16 @@ def now() -> str:
     return datetime.now().isoformat(timespec="seconds")
 
 
-def connect(path=None) -> sqlite3.Connection:
-    conn = sqlite3.connect(path or config.DB_PATH, timeout=30)
+def connect(path=None, timeout=30) -> sqlite3.Connection:
+    conn = sqlite3.connect(path or config.DB_PATH, timeout=timeout)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
 
 
 @contextmanager
-def get_conn(path=None):
-    conn = connect(path)
+def get_conn(path=None, timeout=30):
+    conn = connect(path, timeout)
     try:
         yield conn
         conn.commit()
@@ -252,12 +263,18 @@ def _migrate(conn):
                          (b, s, r[0]))
 
 
-def init_db(path=None):
+def init_db(path=None, timeout=30):
     config.DATA_DIR.mkdir(parents=True, exist_ok=True)
     for d in (config.BACKUP_DIR, config.ANCHOR_INBOX, config.ANCHOR_PROCESSED,
               config.LOG_DIR, config.REPORT_DIR):
         d.mkdir(parents=True, exist_ok=True)
-    with get_conn(path) as conn:
+    with get_conn(path, timeout) as conn:
+        # WAL: the dashboard can keep reading while the daily monitor writes (setting is stored in the file)
+        try:
+            if conn.execute("PRAGMA journal_mode").fetchone()[0].lower() != "wal":
+                conn.execute("PRAGMA journal_mode=WAL")
+        except sqlite3.OperationalError:
+            pass                                  # busy right now; switched on a later start
         conn.executescript(SCHEMA)
         _migrate(conn)
         for name in config.WATCHLIST_INITIAL:

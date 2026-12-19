@@ -1,6 +1,7 @@
 """IPO Intelligence dashboard.   Run:  streamlit run app.py"""
 import html
 import json
+import sqlite3
 from datetime import date, datetime
 from pathlib import Path
 
@@ -64,12 +65,31 @@ from collectors.anchor_collector import parse_anchor_text, pdf_to_text, save_all
 from database import add_alert, get_aliases, get_conn, init_db, now, rows, upsert_ipo
 
 st.set_page_config(page_title="IPO Intelligence", page_icon="📈", layout="wide")
-init_db()
+
+
+@st.cache_resource(show_spinner=False)
+def _init_db_once():
+    """Create/upgrade tables once per dashboard start, not on every click (only success is cached)."""
+    init_db(timeout=2)
+    return True
+
+
+try:
+    _init_db_once()
+except sqlite3.OperationalError as _e:   # daily monitor writing right now: tables already exist, carry on
+    if "locked" not in str(_e):
+        raise
 
 # ---- light, colourful look --------------------------------------------------
 PASTELS = ["#8EC5FC", "#F9A8D4", "#A7F3D0", "#FDE68A", "#C4B5FD", "#FDBA74", "#99F6E4", "#FCA5A5"]
 BAND_COLORS = {
-    "Strong screening candidate": "#D1FAE5",   # mint
+    "Strong demand": "#D1FAE5",                # model v5
+    "Good demand": "#DBEAFE",
+    "Modest demand": "#FEF3C7",
+    "Weak demand": "#FFEDD5",
+    "Red flag – check first": "#FFE4E6",
+    "Waiting for bidding data": "#F3F4F6",
+    "Strong screening candidate": "#D1FAE5",   # model v4 (older snapshots)
     "Watch closely": "#DBEAFE",                # sky
     "Higher risk / weak signal": "#FEF3C7",    # butter
     "Avoid candidate": "#FFE4E6",              # blush
@@ -361,6 +381,57 @@ def _similar_test(sig):
             "inside": inside, "frame": lo}
 
 
+@st.cache_data(show_spinner=False)
+def _expected_test(sig):
+    """Time-ordered test of the expected-listing-gain estimate (recomputed when listings change)."""
+    from analysis.expected_gain import leave_one_out, test_summary
+    with get_conn() as conn:
+        lo = leave_one_out(conn)
+    return (test_summary(lo) | {"frame": lo}) if not lo.empty else None
+
+
+def _expected_for(ipo):
+    """Estimate for this IPO, plus its actual listing gain if listed (then estimated as at its close)."""
+    from analysis.expected_gain import expected_gain
+    with get_conn() as conn:
+        act = conn.execute("SELECT listing_day_return_percent FROM listing_result WHERE ipo_id=?",
+                           (ipo["ipo_id"],)).fetchone()
+        as_of = f"{ipo['close_date']}T23:59" if act and ipo.get("close_date") else None
+        return expected_gain(conn, ipo, as_of=as_of), (act[0] if act else None)
+
+
+def _in10(p):
+    if p >= 0.95:
+        return "more than 9 in 10"
+    if p < 0.05:
+        return "less than 1 in 10"
+    return f"about {round(p * 10)} in 10"
+
+
+def render_expected_banner(ipo):
+    from analysis.expected_gain import odds_words
+    e, actual = _expected_for(ipo)
+    if not e:
+        return
+    col = "#DCFCE7" if e["estimate"] >= 10 else ("#FEF9C3" if e["estimate"] >= 0 else "#FFE4E6")
+    when = ("final subscription" if e["final"]
+            else "partial figures so far, read as “if it closed now”")
+    act = ""
+    if actual is not None:
+        inside = e["low"] <= actual <= e["high"]
+        act = (f" &nbsp;·&nbsp; <b>Actual: {actual:+.1f}%</b> "
+               f"({'inside' if inside else 'outside'} the range)")
+    st.markdown(
+        f"<div style='background:{col};border-radius:12px;padding:10px 16px;margin:6px 0;color:#374151'>"
+        f"🎯 <b>Expected listing gain: {e['estimate']:+.0f}%</b> &nbsp;·&nbsp; likely range "
+        f"{e['low']:+.0f}% to {e['high']:+.0f}% &nbsp;·&nbsp; chance of listing in profit: "
+        f"<b>{odds_words(e['p_profit'])}</b> ({_in10(e['p_profit'])}){act}<br>"
+        f"<span style='color:#6B7280;font-size:0.85em'>From {when}; {e['method']}, "
+        f"learned from {e['n_train']} listed IPOs. About 2 in 3 past IPOs listed inside the range. "
+        f"Not in it: market mood on listing day, valuation, news. Details in the <i>Similar past IPOs</i> tab."
+        f"</span></div>", unsafe_allow_html=True)
+
+
 def _listing_sig():
     return tuple(q("SELECT COUNT(*) AS n, MAX(listing_date) AS d FROM listing_result").iloc[0])
 
@@ -375,6 +446,28 @@ def render_similar(ipo):
         return
     s, t = res["summary"], res["this"]
     fmt = lambda v: f"{v:.2f}×" if v is not None else "–"
+    e, actual = _expected_for(ipo)
+    if e:
+        st.markdown("##### 🎯 Expected listing gain")
+        c = st.columns(4)
+        c[0].metric("Estimate", f"{e['estimate']:+.1f}%",
+                    help="Average of the formula and the similar IPOs' median.")
+        c[1].metric("Likely range", f"{e['low']:+.0f}% to {e['high']:+.0f}%",
+                    help="About 2 in 3 past IPOs listed inside the range.")
+        c[2].metric("Chance of profit", f"{e['p_profit'] * 100:.0f}%")
+        c[3].metric("Actual" if actual is not None else "Formula / similar median",
+                    f"{actual:+.1f}%" if actual is not None else
+                    f"{e['formula']:+.0f}% / {e['similar_median']:+.0f}%" if e["formula"] is not None
+                    and e["similar_median"] is not None else "–")
+        et = _expected_test(_listing_sig())
+        st.caption(
+            "How it's made: (1) a formula fitted on past IPOs: listing gain from QIB, big HNI and retail "
+            "subscription and issue size; (2) the median gain of the similar IPOs below. The estimate is their "
+            "average. Only IPOs that listed before are used."
+            + (f" Tested in time order on {et['n']} past IPOs: right about gain or loss {et['direction'] * 100:.0f}% of "
+               f"the time, typical miss ±{et['mae']:.0f} points (guessing the average: ±{et['mae_naive']:.0f}), "
+               f"{et['in_range'] * 100:.0f}% listed inside the range." if et else ""))
+        st.markdown("##### 🔍 Similar past IPOs")
     st.write(f"**This IPO** ({'final figures' if res['final'] else 'figures as of ' + res['as_of'][:16].replace('T', ' ')}): "
              f"QIB {fmt(t['qib'])} · big HNI {fmt(t['bhni'])} · retail {fmt(t['retail'])} · total {fmt(t['total'])}"
              + (f" · issue ₹{t['size']:,.0f} cr" if t.get("size") else ""))
@@ -604,6 +697,7 @@ if page == "IPOs":
             live = score_ipo(conn, ipo, as_of=last["timestamp"]) if last else score_ipo(conn, ipo)
         rhp = conn.execute("SELECT * FROM rhp_analysis WHERE ipo_id=?", (ipo_id,)).fetchone()
         rhp = dict(rhp) if rhp else None
+        summ = conn.execute("SELECT * FROM business_summary WHERE ipo_id=?", (ipo_id,)).fetchone()
         valrow = conn.execute("SELECT * FROM valuation WHERE ipo_id=?", (ipo_id,)).fetchone()
         valrow = dict(valrow) if valrow else {}
 
@@ -623,7 +717,20 @@ if page == "IPOs":
     c[4].metric("Issue size", f"₹{ipo['issue_size_cr']:,.0f} cr" if ipo["issue_size_cr"] else "-")
     c[5].metric("Status", ipo["status"] or "-")
     biz = json.loads(rhp["business"]) if rhp and rhp.get("business") else None
-    if biz:
+    if summ:
+        e = html.escape
+        cols = "".join(
+            f"<div style='flex:1 1 260px;min-width:240px'><div style='font-weight:600;color:#1E3A8A;"
+            f"margin-top:6px'>{e(h)}</div><ul style='margin:2px 0 0 0;padding-left:18px'>"
+            + "".join(f"<li>{e(b)}</li>" for b in bullets) + "</ul></div>"
+            for h, bullets in json.loads(summ["sections"] or "[]"))
+        src = f"RHP “Our Business”, p.{biz['page']}" if biz else "the RHP"
+        st.markdown("<div style='background:#F0F7FF;border:1px solid #BFDBFE;border-radius:12px;padding:10px 16px;"
+                    "color:#374151'><b>🏢 What the company does</b><div style='font-size:1.05em;margin:4px 0'>"
+                    + e(summ["one_line"]) + "</div><div style='display:flex;flex-wrap:wrap;gap:4px 24px'>"
+                    + cols + f"</div><span style='color:#6B7280;font-size:0.85em'>Summarised in plain words from "
+                    f"{src}: the company's own claims, not verified.</span></div>", unsafe_allow_html=True)
+    elif biz:
         st.markdown("<div style='background:#F0F7FF;border:1px solid #BFDBFE;border-radius:12px;padding:10px 16px;"
                     "color:#374151'><b>🏢 What the company does</b><br>" + html.escape(biz["text"]) +
                     f"<br><span style='color:#6B7280;font-size:0.85em'>From the company's own description in the RHP "
@@ -637,8 +744,10 @@ if page == "IPOs":
         f"<div style='background:{BAND_COLORS.get(live['band'], '#F3F4F6')};border-radius:14px;padding:12px 18px;"
         f"margin:6px 0;color:#374151'><span style='font-size:1.6em;font-weight:700'>"
         f"{'–' if sc is None else f'{sc:.0f}'}</span> / 100 &nbsp;·&nbsp; <b>{live['band']}</b> &nbsp;·&nbsp; "
-        f"data for {live['available_weight']:.0f}% of the model &nbsp;·&nbsp; "
-        f"<span style='font-size:0.9em'>screening label, not investment advice</span></div>",
+        + (f"{live['band_meaning']} &nbsp;·&nbsp; " if live.get("band_meaning") else "")
+        + (f"data for {live['available_weight']:.0f}% of the model &nbsp;·&nbsp; " if sc is not None
+           else "scored once QIB and big-HNI figures are out &nbsp;·&nbsp; ")
+        + "<span style='font-size:0.9em'>screening label, not investment advice</span></div>",
         unsafe_allow_html=True)
     if live.get("provisional_band"):
         st.info(f"**Bidding is still open.** At the current subscription figures this would be "
@@ -657,6 +766,7 @@ if page == "IPOs":
                     "color:#374151'><b>⚠ Red flags</b><br>" + "<br>".join(f"• {f}" for f in flags) + "</div>",
                     unsafe_allow_html=True)
 
+    render_expected_banner(ipo)
     from analysis.similar_ipos import similar_ipos as _sim
     with get_conn() as conn:
         _s = _sim(conn, ipo)
@@ -694,9 +804,20 @@ if page == "IPOs":
         st.plotly_chart(fig, width="stretch")
         brk["Points"] = brk["Points"].map(lambda v: "data gap" if v is None or pd.isna(v) else f"{v:.1f}")
         st.dataframe(brk, hide_index=True, width="stretch")
-        st.caption("Score = points earned ÷ points with data × 100. Data gaps are not counted as zero; "
-                   f"a band needs data for at least {config.MIN_WEIGHT_FOR_BAND}% of the model. "
-                   "Weights and thresholds: D:\\IPO\\config.py.")
+        st.caption(f"Score ({config.MODEL_VERSION}) = points earned ÷ points with data × 100. It measures demand, "
+                   "which is what predicted listing gains in the backtest. Data gaps are not counted as zero; "
+                   f"no score until parts worth {config.MIN_WEIGHT_FOR_BAND}% of the model (QIB, big HNI) have "
+                   "figures. Weights and thresholds: D:\\IPO\\config.py.")
+        st.markdown("**Checks** (shown beside the score, not added to it)")
+        icon = {"ok": "✅", "caution": "⚠️", "red flag": "🚩", "no data": "—"}
+        st.dataframe(pd.DataFrame([{"Check": labels.get(k, k), "Status": f"{icon.get(c['status'], '')} {c['status']}",
+                                    "Why": c["note"]} for k, c in live["checks"].items()]),
+                     hide_index=True, width="stretch")
+        st.caption("Valuation and litigation come from the RHP, analysed for only ~15 listed IPOs: too few to test, "
+                   "so they are not scored. A governance red flag (your fraud flag, or SEBI action against "
+                   "promoters) replaces the band with “Red flag – check first”.")
+        st.dataframe(pd.DataFrame([{"Band": b, "Score from": lo, "Past listing results": config.BAND_MEANING.get(b)}
+                                   for lo, b in config.SCORE_BANDS]), hide_index=True, width="stretch")
         if st.button("Recalculate & save score now"):
             with get_conn() as conn:
                 save_score(conn, score_ipo(conn, ipo))
@@ -1386,7 +1507,10 @@ elif page == "Backtest":
             st.rerun()
         st.dataframe(band_style(band_summary(df)), hide_index=True, width="stretch")
         st.plotly_chart(px.scatter(df, x="normalized_score", y="listing_day_return_percent", color="band",
-                                   color_discrete_map={"Strong screening candidate": "#34D399",
+                                   color_discrete_map={"Strong demand": "#34D399", "Good demand": "#60A5FA",
+                                                       "Modest demand": "#FBBF24", "Weak demand": "#FB923C",
+                                                       "Red flag – check first": "#F87171",
+                                                       "Strong screening candidate": "#34D399",
                                                        "Watch closely": "#60A5FA",
                                                        "Higher risk / weak signal": "#FBBF24",
                                                        "Avoid candidate": "#F9A8D4",
@@ -1395,6 +1519,29 @@ elif page == "Backtest":
                                    hover_name="company_name", title="Score vs listing-day return"),
                         width="stretch")
         st.dataframe(df, hide_index=True, width="stretch")
+
+    st.subheader("Test: “Expected listing gain” estimate")
+    et = _expected_test(_listing_sig())
+    if not et:
+        st.info("Not enough listed IPOs yet (each test needs 30+ IPOs that listed before it).")
+    else:
+        c = st.columns(4)
+        c[0].metric("IPOs tested", et["n"])
+        c[1].metric("Right about gain or loss", f"{et['direction'] * 100:.0f}%")
+        c[2].metric("Typical miss", f"±{et['mae']:.0f} pts", help=f"Guessing the average every time: ±{et['mae_naive']:.0f}")
+        c[3].metric("Listed inside the likely range", f"{et['in_range'] * 100:.0f}%")
+        el = et["frame"].copy()
+        el["estimate band"] = pd.cut(el["estimate"], [-1000, 0, 10, 25, 1000],
+                                     labels=["0% or less", "0–10%", "10–25%", "above 25%"])
+        g = el.groupby("estimate band", observed=True)["actual"]
+        st.dataframe(pd.DataFrame({"IPOs": g.size(), "listed in profit %": g.apply(lambda r: round(100 * (r > 0).mean())),
+                                   "avg actual gain %": g.mean().round(1), "median actual gain %": g.median().round(1),
+                                   "worst %": g.min().round(1), "best %": g.max().round(1)}).reset_index(),
+                     hide_index=True, width="stretch")
+        st.caption("Each past IPO is estimated only from IPOs that had listed before it closed. Uses final "
+                   "subscription figures, so it is a little optimistic compared with deciding at 3:30 PM.")
+        with st.expander("Every tested IPO"):
+            st.dataframe(el.drop(columns=["estimate band"]), hide_index=True, width="stretch")
 
     st.subheader("Test: “Similar past IPOs” estimate")
     test = _similar_test(_listing_sig())

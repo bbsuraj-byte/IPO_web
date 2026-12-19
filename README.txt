@@ -70,11 +70,23 @@ WHAT IS AUTOMATIC vs MANUAL
     - Valuation overrides: EPS, P/E, peers, risks, use of proceeds
     - Any IPO / subscription / listing result the collectors miss
 
-SCORE (model v4, weights in config.py)
-  Anchor book quality 18 | QIB 30 | Big HNI (>Rs 10 lakh) 18 |
-  P/E vs same-size peers 17 | Promoter/litigation 12 | Retail 5
-  GMP is not used (SEBI advisory of 23 Nov 2026 against publishing grey market premiums).
+SCORE (model v5, weights in config.py)
+  QIB 50 | Big HNI (>Rs 10 lakh) 30 | Retail 10 | Anchor book quality 10
+  It measures demand, which is what predicted listing gains (tested on 134 listed IPOs).
   Missing data is a gap, not zero: score = points earned / points with data x 100.
+  No score until QIB and big-HNI figures exist ("Waiting for bidding data").
+  Bands (score at bidding close; past listing results):
+    80+    Strong demand   9 in 10 listed in profit, median +31%
+    60-80  Good demand     8 in 10 in profit, median +15%
+    20-60  Modest demand   7 in 10 in profit, median +5%
+    0-20   Weak demand     3 in 10 in profit, median 0%; 3 in 10 lost 5% or more
+  CHECKS beside the score, not added to it: P/E vs same-size peers, promoter/litigation
+  (from the RHP; too few listed IPOs have them to test). A red flag (your fraud flag, or
+  SEBI action against promoters) shows the band "Red flag - check first".
+  GMP is not used (SEBI advisory of 23 Nov 2026 against publishing grey market premiums).
+  After changing weights or bands, raise MODEL_VERSION and run
+    .venv\Scripts\python.exe -m analysis.ipo_score --rescore
+  to re-score the history under the new model.
 
 ANCHOR MATCHING
   - Disclosed names are stored exactly as written.
@@ -91,6 +103,13 @@ SIMILAR PAST IPOs  (IPO page > Similar past IPOs tab)
   The 8 listed IPOs with the closest QIB / big HNI / retail subscription and
   issue size, with their listing gains (range, median, how many in profit).
   Tested on past IPOs on the Backtest page. A reference, not a prediction.
+
+EXPECTED LISTING GAIN  (IPO page, green/yellow/pink line above the tabs)
+  Estimate, likely range and chance of listing in profit. Average of (1) a formula
+  fitted on past IPOs (QIB, big HNI, retail subscription and issue size) and (2) the
+  similar past IPOs' median. Uses only IPOs listed before. Backtest page shows the
+  time-ordered test (about 8 in 10 right on gain vs loss, typical miss +/-13 points,
+  about 2 in 3 inside the range). Market mood, valuation and news are not in it.
 
 SETTINGS  (config.py)
   MAINBOARD_ONLY, collector on/off switches, watchlist, score weights,

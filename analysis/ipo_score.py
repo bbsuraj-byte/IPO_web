@@ -1,16 +1,19 @@
-"""Transparent IPO screening score (model v4; weights in config.SCORE_WEIGHTS).
+"""Transparent IPO demand score (model v5; weights in config.SCORE_WEIGHTS).
 
-Components (weights in config.SCORE_WEIGHTS):
-  anchor      anchor book quality - watchlist investors + share held by trusted investors
+Scored parts (weights in config.SCORE_WEIGHTS):
   qib         QIB subscription
   bnii        big-HNI subscription (bids > Rs 10 lakh); falls back to total NII
-  (Grey market premium is not used: SEBI's Nov 2026 advisory; gmp_score stays empty)
-  valuation   issue P/E vs same-size listed peers (RHP)
-  governance  litigation / red flags against company, directors, promoters (RHP + manual flag)
   retail      retail subscription
+  anchor      anchor book quality - watchlist investors + share held by trusted investors
+  (Grey market premium is not used: SEBI's Nov 2026 advisory; gmp_score stays empty)
 
-Each component uses only data that existed at scoring time. Missing components
-are data gaps (not zero): normalized score = points / available weight x 100.
+Checks shown beside the score, not added to it (v5; see config.py for why):
+  valuation   issue P/E vs same-size listed peers (RHP)
+  governance  litigation / red flags against company, directors, promoters (RHP + manual flag);
+              a red flag (manual fraud flag, SEBI action against promoters) overrides the band.
+
+Each part uses only data that existed at scoring time. Missing parts are data gaps (not zero):
+normalized score = points / available weight x 100; no score until QIB + big-HNI figures exist.
 QIB, HNI and retail subscription are correlated - keep that in mind.
 """
 import json
@@ -45,6 +48,17 @@ def bidding_stage(ipo: dict, as_of: str) -> str:
     return "open"
 
 
+def _check_status(key, pts, note):
+    """Plain-word status of a check: ok / caution / red flag / no data."""
+    if pts is None:
+        return "no data"
+    if key == "governance" and note.startswith("RED FLAG"):
+        return "red flag"
+    if key == "valuation" and "loss-making" in note.lower():
+        return "caution"
+    return "ok" if pts >= config.CHECK_SCALE[key] / 2 else "caution"
+
+
 def band_for(normalized, available_weight):
     if normalized is None or available_weight < config.MIN_WEIGHT_FOR_BAND:
         return "Insufficient data"
@@ -57,7 +71,7 @@ def band_for(normalized, available_weight):
 def governance_component(conn, ipo):
     """Start at full points; subtract for litigation found in the RHP summary table.
     SEBI disciplinary action against promoters or a manual fraud flag -> 0."""
-    w = config.SCORE_WEIGHTS["governance"]
+    w = config.CHECK_SCALE["governance"]
     P = config.GOVERNANCE_PENALTY
     val = conn.execute("SELECT fraud_flag, fraud_note FROM valuation WHERE ipo_id=?", (ipo["ipo_id"],)).fetchone()
     if val and val["fraud_flag"]:
@@ -113,25 +127,37 @@ def score_ipo(conn, ipo: dict, as_of: str | None = None) -> dict:
     inputs["bnii_multiple"] = b
 
     comps["anchor"], notes["anchor"], inputs["anchor"] = anchor_component(conn, ipo["ipo_id"], as_of)
+
+    # checks: shown beside the score, not added to it
+    chk = {}
     val = conn.execute("SELECT * FROM valuation WHERE ipo_id=?", (ipo["ipo_id"],)).fetchone()
-    comps["valuation"], notes["valuation"], inputs["valuation"] = valuation_component(
+    chk["valuation"], notes["valuation"], inputs["valuation"] = valuation_component(
         dict(val) if val else None, ipo.get("issue_price") or ipo.get("price_band_high"))
-    if val and val["notes"] and comps["valuation"] is not None:
+    if val and val["notes"] and chk["valuation"] is not None:
         notes["valuation"] += f" [{val['notes']}]"
-    comps["governance"], notes["governance"], inputs["governance"] = governance_component(conn, ipo)
+    chk["governance"], notes["governance"], inputs["governance"] = governance_component(conn, ipo)
+    checks = {k: {"points": v, "max": config.CHECK_SCALE[k], "status": _check_status(k, v, notes[k]),
+                  "note": notes[k]} for k, v in chk.items()}
+    red_flag = checks["governance"]["status"] == "red flag"
 
     available = sum(W[k] for k, v in comps.items() if v is not None)
     total = round(sum(v for v in comps.values() if v is not None), 2)
-    normalized = round(100 * total / available, 1) if available else None
+    normalized = round(100 * total / available, 1) if available >= config.MIN_WEIGHT_FOR_BAND else None
     band = band_for(normalized, available)
     stage = bidding_stage(ipo, as_of)
     provisional = None
-    if stage == "open" and sub:
+    if not sub:
+        band = config.WAITING_BAND
+    elif stage == "open":
         # QIBs and big HNIs bid mostly on the last day, so mid-bidding figures understate demand.
         # The real band is set once bidding closes; until then show what it would be right now.
         provisional, band = band, PROVISIONAL_BAND
+    if red_flag:
+        band = config.RED_FLAG_BAND
     gaps = [k for k, v in comps.items() if v is None]
     rationale = "; ".join(f"{k.upper()}: {notes[k]}" for k in W)
+    rationale += " | Checks (not in score): " + "; ".join(
+        f"{k.upper()} {c['status']}: {c['note']}" for k, c in checks.items())
     if gaps:
         rationale += f" | Data gaps: {', '.join(gaps)}"
     if provisional:
@@ -140,12 +166,13 @@ def score_ipo(conn, ipo: dict, as_of: str | None = None) -> dict:
         "ipo_id": ipo["ipo_id"], "timestamp": as_of, "total_score": total,
         "normalized_score": normalized, "band": band,
         "anchor_score": comps["anchor"], "qib_score": comps["qib"], "nii_score": None,
-        "bnii_score": comps["bnii"], "gmp_score": None, "valuation_score": comps["valuation"],
-        "governance_score": comps["governance"], "retail_score": comps["retail"],
+        "bnii_score": comps["bnii"], "gmp_score": None, "valuation_score": chk["valuation"],
+        "governance_score": chk["governance"], "retail_score": comps["retail"],
         "available_weight": available, "data_confidence": round(available / 100, 2),
         "inputs": json.dumps(inputs, default=str), "rationale": rationale,
         "model_version": config.MODEL_VERSION, "notes": notes, "components": comps,
-        "stage": stage, "provisional_band": provisional,
+        "stage": stage, "provisional_band": provisional, "checks": checks,
+        "band_meaning": config.BAND_MEANING.get(provisional or band),
     }
 
 
@@ -175,3 +202,44 @@ def score_active_ipos(conn) -> int:
         if save_score(conn, score_ipo(conn, ipo)):
             saved += 1
     return saved
+
+
+def rescore_history(conn) -> int:
+    """After a model change: score every IPO again under config.MODEL_VERSION at the moments its
+    older snapshots were taken (each uses only data that existed then), so the score history and
+    the backtest compare like with like. Older-version snapshots are kept. Returns rows added."""
+    old = rows(conn, "SELECT ipo_id, timestamp, rationale FROM score_snapshot WHERE "
+                     "COALESCE(model_version,'') != ? ORDER BY ipo_id, timestamp", (config.MODEL_VERSION,))
+    have = {(r["ipo_id"], r["timestamp"]) for r in rows(
+        conn, "SELECT ipo_id, timestamp FROM score_snapshot WHERE model_version=?", (config.MODEL_VERSION,))}
+    ipos = {r["ipo_id"]: r for r in rows(conn, "SELECT * FROM ipo")}
+    cmp = [c for c in SNAP_COLS if c not in ("timestamp", "rationale")]
+    added = 0
+    for o in old:
+        key = (o["ipo_id"], o["timestamp"])
+        if key in have or o["ipo_id"] not in ipos:
+            continue
+        res = score_ipo(conn, ipos[o["ipo_id"]], as_of=o["timestamp"])
+        if (o["rationale"] or "").startswith("[Reconstructed"):
+            res["rationale"] = o["rationale"].split("] ", 1)[0] + "] " + res["rationale"]
+        prev = conn.execute(f"SELECT {', '.join(cmp)} FROM score_snapshot WHERE ipo_id=? AND model_version=? "
+                            "AND timestamp<=? ORDER BY timestamp DESC LIMIT 1",
+                            (o["ipo_id"], config.MODEL_VERSION, o["timestamp"])).fetchone()
+        if prev and all(prev[c] == res[c] for c in cmp):    # unchanged since the last current-model score
+            continue
+        have.add(key)
+        conn.execute(f"INSERT INTO score_snapshot({', '.join(SNAP_COLS)}) VALUES ({', '.join('?' * len(SNAP_COLS))})",
+                     [res[c] for c in SNAP_COLS])
+        added += 1
+    return added
+
+
+if __name__ == "__main__":
+    # After changing weights or bands (and raising config.MODEL_VERSION):
+    #   .venv\Scripts\python.exe -m analysis.ipo_score --rescore
+    import sys
+    from database import get_conn
+    if "--rescore" in sys.argv:
+        with get_conn() as _c:
+            print("History snapshots added:", rescore_history(_c))
+            print("Open/upcoming IPOs re-scored:", score_active_ipos(_c))

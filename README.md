@@ -11,8 +11,9 @@ A local Streamlit dashboard and a scheduled monitor for Indian **mainboard IPOs*
   (QIB / big HNI / small HNI / retail), RHP financials, peer valuation and litigation, and listing
   results.
 - An hourly subscription feed during bidding, which gives the **closing-day trend**.
-- A weighted **score (model v4)**: anchor book quality, QIB, big HNI, P/E against same-size peers,
-  promoter/litigation and retail. It is backtested against actual listing gains.
+- A weighted **demand score (model v5)**: QIB, big HNI, retail and anchor book quality, with bands
+  set from actual listing gains. Valuation (P/E against same-size peers) and promoter/litigation are
+  shown beside it as checks; a governance red flag overrides the band.
 - **Similar past IPOs**: the listing gains of the 8 listed IPOs with the closest subscription
   pattern and issue size.
 - Anchor investor history, with spelling variants of the same fund linked together.
@@ -23,6 +24,21 @@ A local Streamlit dashboard and a scheduled monitor for Indian **mainboard IPOs*
 2. Run `setup.bat`. It creates `.venv`, installs `requirements-lock.txt`, creates the database
    and offers to register the scheduled tasks and load 12 months of history.
 3. Run `run_dashboard.bat`, then open http://localhost:8501.
+
+## New web app (React + Material UI, in progress)
+
+A React + Material UI front end (`web/`) with a FastAPI backend (`api/`) is replacing the
+Streamlit pages one at a time. It reads the same database and uses the same Python analysis code.
+The **IPOs** page is done (list, detail, all 9 tabs, light/dark theme toggle); the other pages still
+link to the Streamlit dashboard.
+
+- Run `run_web.bat`, then open http://127.0.0.1:8000. FastAPI serves the API under `/api` and
+  the built React app.
+- Building the front end needs Node.js 20+ (only for building): `cd web`, `npm install`,
+  `npm run build`. Rebuild after changing anything in `web/src`.
+- Front-end development with live reload: run `run_web.bat`, then `npm run dev` in `web/` and open
+  http://localhost:5173 (it forwards `/api` to port 8000).
+- API docs (every endpoint, try-it-out): http://127.0.0.1:8000/docs.
 
 The database, downloaded PDFs, logs and reports are **not** in the repository (see `.gitignore`).
 `backfill_history.py` rebuilds the history locally.

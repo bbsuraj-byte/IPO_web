@@ -64,8 +64,9 @@ def _part(flat: str, head: str, stop: str, price):
 
 _COVER = re.compile(r"(?i)details\s+of\s+(?:the\s+)?(?:offer|issue)(?:\s+to\s+the\s+public)?\s+type\b")
 _QTY = r"(?:up\s*to\s+)?(?:\[●\]|[\d,]{4,})\*?\s+equity\s+shares"
+_CELL_PREFIX = r"(?:(?:fresh\s+issue|offer\s+for\s+sale)\s+of\s+)?"   # cell may read "Fresh issue of up to ..."
 _TYPE_VALUE = re.compile(rf"(?i)(fresh\s+issue\s*(?:and|&)\s*offer\s+for\s+sale|fresh\s+issue|offer\s+for\s+sale)\s+"
-                         rf"(?={_QTY}|up\s*to\b|not\s+applicable|nil\b)")
+                         rf"(?={_CELL_PREFIX}(?:{_QTY}|up\s*to\b)|not\s+applicable|nil\b)")
 _PART_START = re.compile(rf"(?i){_QTY}|not\s+applicable|\bnil\b")
 _PART_END = re.compile(r"(?i)the\s+(offer|issue)\s+is\s+being\s+made|regulation\s+6|eligib")
 

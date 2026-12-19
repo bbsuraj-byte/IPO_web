@@ -23,3 +23,9 @@ reports/output/
 .idea/
 Thumbs.db
 desktop.ini
+
+# React app: dependencies and build output; portable Node.js
+web/node_modules/
+web/dist/
+tools/
+web/*.tsbuildinfo

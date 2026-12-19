@@ -603,13 +603,14 @@ def _fill_valuation(conn, ipo_id, summ, peers):
 
 
 def collect_current(conn) -> list[str]:
-    """Daily: analyse RHPs for IPOs open now or opening within 7 days, once each."""
+    """Daily: analyse RHPs for IPOs open now or opening within 7 days, once each.
+    An RHP that wasn't on NSE yet (or failed) is tried again on every run until the issue closes."""
     from datetime import date, timedelta
     today = date.today()
     ipos = [dict(r) for r in conn.execute(
         """SELECT i.* FROM ipo i LEFT JOIN rhp_analysis r ON r.ipo_id = i.ipo_id
            WHERE i.symbol IS NOT NULL AND i.close_date >= ? AND i.open_date <= ?
-             AND r.ipo_id IS NULL""",
+             AND (r.ipo_id IS NULL OR r.status IN ('not_published', 'error'))""",
         (today.isoformat(), (today + timedelta(days=7)).isoformat()))]
     if not ipos:
         return ["No new RHPs to analyse"]

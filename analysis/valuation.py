@@ -32,7 +32,7 @@ def parse_peers(text):
 
 def valuation_component(val: dict | None, issue_price=None):
     """Return (points or None, note, inputs)."""
-    w = config.SCORE_WEIGHTS["valuation"]
+    w = config.CHECK_SCALE["valuation"]
     if not val:
         return None, "No valuation data entered (data gap)", {}
     eps = val.get("eps")

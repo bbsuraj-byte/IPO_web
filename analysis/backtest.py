@@ -76,7 +76,9 @@ def band_summary(df: pd.DataFrame) -> pd.DataFrame:
     if df.empty:
         return pd.DataFrame()
     from analysis.ipo_score import PROVISIONAL_BAND
-    order = [b for _, b in config.SCORE_BANDS] + ["Insufficient data", PROVISIONAL_BAND]
+    order = [b for _, b in config.SCORE_BANDS] + [config.RED_FLAG_BAND, "Insufficient data",
+                                                 config.WAITING_BAND, PROVISIONAL_BAND]
+    order += [b for b in df["band"].dropna().unique() if b not in order]   # bands of older models
     out = []
     for band in order:
         g = df[df["band"] == band]["listing_day_return_percent"].tolist()
