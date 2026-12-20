@@ -1,15 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { useQueryClient } from "@tanstack/react-query";
 import {
-  Accordion, AccordionDetails, AccordionSummary, Box, Button, Card, LinearProgress, Link, Stack, ToggleButton,
+  Box, Card, LinearProgress, Link, Stack, ToggleButton,
   ToggleButtonGroup, Typography,
 } from "@mui/material";
 import { DataGrid, type GridColDef } from "@mui/x-data-grid";
-import ExpandMore from "@mui/icons-material/ExpandMore";
-import NotificationsActive from "@mui/icons-material/NotificationsActive";
 import OpenInNew from "@mui/icons-material/OpenInNew";
-import { api, useApi, type IpoRow } from "../../api";
+import { useApi, type IpoRow } from "../../api";
 import { BandChip, ErrorBox, Gain, Loading, useTones } from "../../components/ui";
 import { shortDate, shortName } from "../../format";
 import { PAGE_SIZES, TablePager, usePager } from "../../components/TablePager";
@@ -25,34 +22,6 @@ const VIEWS = [
   { key: "recent", label: "Recently listed (60 days)" },
   { key: "all", label: "All" },
 ];
-
-function Alerts() {
-  const qc = useQueryClient();
-  const { data } = useApi<{ alert_id: number; kind: string; created_at: string; message: string }[]>("/api/alerts");
-  if (!data?.length) return null;
-  return (
-    <Accordion disableGutters sx={{ mb: 2, border: 1, borderColor: "divider", borderRadius: 3, "&:before": { display: "none" } }}
-      elevation={0}>
-      <AccordionSummary expandIcon={<ExpandMore />}>
-        <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-          <NotificationsActive color="warning" fontSize="small" />
-          <Typography sx={{ fontWeight: 600 }}>{data.length} new alert(s)</Typography>
-        </Stack>
-      </AccordionSummary>
-      <AccordionDetails>
-        {data.map((a) => (
-          <Typography key={a.alert_id} variant="body2" sx={{ mb: 0.75 }}>
-            <b>{a.kind}</b> · {a.created_at.slice(0, 16).replace("T", " ")} · {a.message}
-          </Typography>
-        ))}
-        <Button size="small" variant="outlined" sx={{ mt: 1 }}
-          onClick={async () => { await api("/api/alerts/mark-seen", { method: "POST" }); qc.invalidateQueries({ queryKey: ["/api/alerts"] }); }}>
-          Mark all as seen
-        </Button>
-      </AccordionDetails>
-    </Accordion>
-  );
-}
 
 function ScoreBar({ v }: { v: number | null }) {
   if (v === null || v === undefined) return <Typography variant="body2" color="text.secondary">–</Typography>;
@@ -105,7 +74,6 @@ export default function IposPage() {
 
   return (
     <Box>
-      <Alerts />
       <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ alignItems: { sm: "center" }, mb: 1.5 }}>
         <Typography variant="h4" sx={{ fontSize: { xs: 24, md: 28 } }}>Mainboard IPOs</Typography>
         <ToggleButtonGroup size="small" exclusive value={view} color="primary" sx={{ ml: { sm: "auto" } }}

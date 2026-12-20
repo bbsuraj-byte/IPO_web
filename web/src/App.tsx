@@ -18,6 +18,7 @@ import { useApi } from "./api";
 import { useMode } from "./components/ui";
 import { DisclaimerNotice } from "./components/DisclaimerNotice";
 import { useNavSide } from "./components/NavDock";
+import { NotificationsBell } from "./components/NotificationsBell";
 import IposPage from "./pages/ipos/IposPage";
 import ComingSoon from "./pages/ComingSoon";
 
@@ -96,6 +97,7 @@ export default function App() {
             {NAV.find((n) => loc.pathname.startsWith(n.path))?.label ?? "IPO Intelligence"}
           </Typography>
           <Stack direction="row" sx={{ ml: "auto" }}>
+            <NotificationsBell />
             <ThemeToggle />
             {!wide && side === "right" && (
               <IconButton edge="end" onClick={() => setOpen(true)} sx={{ ml: 0.5 }} aria-label="menu">
