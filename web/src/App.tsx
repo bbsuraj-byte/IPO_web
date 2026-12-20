@@ -13,8 +13,11 @@ import Insights from "@mui/icons-material/Insights";
 import MonitorHeart from "@mui/icons-material/MonitorHeart";
 import DarkMode from "@mui/icons-material/DarkMode";
 import LightMode from "@mui/icons-material/LightMode";
+import SwapHoriz from "@mui/icons-material/SwapHoriz";
 import { useApi } from "./api";
 import { useMode } from "./components/ui";
+import { DisclaimerNotice } from "./components/DisclaimerNotice";
+import { useNavSide } from "./components/NavDock";
 import IposPage from "./pages/ipos/IposPage";
 import ComingSoon from "./pages/ComingSoon";
 
@@ -46,13 +49,20 @@ export default function App() {
   const [open, setOpen] = useState(false);
   const nav = useNavigate();
   const loc = useLocation();
+  const [side, setSide] = useNavSide();
+  const other = side === "left" ? "right" : "left";
   const { data: meta } = useApi<{ disclaimer: string; model_version: string }>("/api/meta");
 
   const drawer = (
     <Box sx={{ display: "flex", flexDirection: "column", height: "100%" }}>
-      <Toolbar sx={{ gap: 1.25 }}>
+      <Toolbar sx={{ gap: 1.25, pr: 1 }}>
         <Box component="img" src="/favicon.svg" sx={{ width: 30, height: 30 }} />
-        <Typography sx={{ fontWeight: 800, letterSpacing: -0.3 }}>IPO Intelligence</Typography>
+        <Typography sx={{ fontWeight: 800, letterSpacing: -0.3, flexGrow: 1 }} noWrap>IPO Intelligence</Typography>
+        <Tooltip title={`Move navigation to the ${other}`}>
+          <IconButton size="small" onClick={() => setSide(other)} aria-label={`Move navigation to the ${other}`}>
+            <SwapHoriz fontSize="small" />
+          </IconButton>
+        </Tooltip>
       </Toolbar>
       <Divider />
       <List sx={{ px: 1, py: 1.5 }}>
@@ -67,21 +77,17 @@ export default function App() {
           </ListItemButton>
         ))}
       </List>
-      <Box sx={{ flexGrow: 1 }} />
-      <Typography variant="caption" color="text.secondary" sx={{ p: 2, lineHeight: 1.45 }}>
-        {meta?.disclaimer}
-        {meta && <><br />Score model {meta.model_version}</>}
-      </Typography>
     </Box>
   );
 
   return (
-    <Box sx={{ display: "flex", minHeight: "100vh", bgcolor: "background.default" }}>
+    <Box sx={{ display: "flex", flexDirection: side === "right" ? "row-reverse" : "row", minHeight: "100vh",
+      bgcolor: "background.default" }}>
       <AppBar position="fixed" color="inherit" elevation={0}
-        sx={{ borderBottom: 1, borderColor: "divider", ml: { lg: `${DRAWER}px` }, width: { lg: `calc(100% - ${DRAWER}px)` },
+        sx={{ borderBottom: 1, borderColor: "divider", [side === "left" ? "ml" : "mr"]: { lg: `${DRAWER}px` }, width: { lg: `calc(100% - ${DRAWER}px)` },
           bgcolor: "background.paper" }}>
         <Toolbar>
-          {!wide && (
+          {!wide && side === "left" && (
             <IconButton edge="start" onClick={() => setOpen(true)} sx={{ mr: 1 }} aria-label="menu">
               <MenuIcon />
             </IconButton>
@@ -91,17 +97,22 @@ export default function App() {
           </Typography>
           <Stack direction="row" sx={{ ml: "auto" }}>
             <ThemeToggle />
+            {!wide && side === "right" && (
+              <IconButton edge="end" onClick={() => setOpen(true)} sx={{ ml: 0.5 }} aria-label="menu">
+                <MenuIcon />
+              </IconButton>
+            )}
           </Stack>
         </Toolbar>
       </AppBar>
       <Box component="nav" sx={{ width: { lg: DRAWER }, flexShrink: { lg: 0 } }}>
         {wide ? (
-          <Drawer variant="permanent" open
-            sx={{ "& .MuiDrawer-paper": { width: DRAWER, boxSizing: "border-box", borderRight: 1, borderColor: "divider" } }}>
+          <Drawer variant="permanent" open anchor={side}
+            sx={{ "& .MuiDrawer-paper": { width: DRAWER, boxSizing: "border-box", borderColor: "divider" } }}>
             {drawer}
           </Drawer>
         ) : (
-          <Drawer variant="temporary" open={open} onClose={() => setOpen(false)}
+          <Drawer variant="temporary" anchor={side} open={open} onClose={() => setOpen(false)}
             sx={{ "& .MuiDrawer-paper": { width: DRAWER } }}>
             {drawer}
           </Drawer>
@@ -119,6 +130,7 @@ export default function App() {
           <Route path="*" element={<Navigate to="/ipos" replace />} />
         </Routes>
       </Box>
+      <DisclaimerNotice text={meta?.disclaimer} modelVersion={meta?.model_version} corner={other} />
     </Box>
   );
 }
