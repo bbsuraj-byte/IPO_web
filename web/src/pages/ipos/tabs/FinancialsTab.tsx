@@ -112,9 +112,9 @@ export default function FinancialsTab({ ipoId }: TabProps) {
         </>
       )}
       <SimpleTable rows={table} cols={[
-        { key: "item", label: "Item" },
+        { key: "item", label: "Item", search: true, searchLabel: "item" },
         ...per.map((p) => ({ key: p, label: p, align: "right" as const })),
-        { key: "source", label: "Source" },
+        { key: "source", label: "Source", search: true, searchLabel: "source" },
       ]} />
       <Caption>
         Amounts in ₹ crore (converted from the ₹ lakh / ₹ million used in the prospectus).{" "}

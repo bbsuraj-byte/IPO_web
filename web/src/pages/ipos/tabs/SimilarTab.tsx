@@ -76,9 +76,9 @@ export default function SimilarTab({ ipoId }: TabProps) {
         <Metric label="Match quality" value={s.match}
           help="How close the pattern is on average: close ≈ each figure within about 2× of this IPO's; rough = up to about 4×; weak = treat with care." />
       </MetricRow>
-      <SimpleTable rows={nb} cols={[
-        { key: "company_name", label: "IPO", render: (r) => shortName(r.company_name) },
-        { key: "close_date", label: "Closed", render: (r) => shortDate(r.close_date) },
+      <SimpleTable rows={nb} itemLabel="IPOs" cols={[
+        { key: "company_name", label: "IPO", render: (r) => shortName(r.company_name), search: true, searchLabel: "IPO" },
+        { key: "close_date", label: "Closed", render: (r) => shortDate(r.close_date), search: (r) => shortDate(r.close_date), searchLabel: "close date" },
         { key: "issue_size_cr", label: "Size", align: "right", render: (r) => crore(r.issue_size_cr) },
         { key: "qib", label: "QIB", align: "right", render: (r) => times(r.qib) },
         { key: "bhni", label: "Big HNI", align: "right", render: (r) => times(r.bhni) },
