@@ -20,7 +20,10 @@ import { DisclaimerNotice } from "./components/DisclaimerNotice";
 import { useNavSide } from "./components/NavDock";
 import { NotificationsBell } from "./components/NotificationsBell";
 import IposPage from "./pages/ipos/IposPage";
-import ComingSoon from "./pages/ComingSoon";
+import AnchorsPage from "./pages/anchors/AnchorsPage";
+import DataEntryPage from "./pages/data-entry/DataEntryPage";
+import BacktestPage from "./pages/backtest/BacktestPage";
+import MonitorPage from "./pages/monitor/MonitorPage";
 
 const DRAWER = 236;
 const NAV = [
@@ -125,10 +128,10 @@ export default function App() {
           <Route path="/" element={<Navigate to="/ipos" replace />} />
           <Route path="/ipos" element={<IposPage />} />
           <Route path="/ipos/:id" element={<IposPage />} />
-          <Route path="/anchors" element={<ComingSoon title="Anchor investors" />} />
-          <Route path="/data-entry" element={<ComingSoon title="Data entry" />} />
-          <Route path="/backtest" element={<ComingSoon title="Backtest" />} />
-          <Route path="/monitor" element={<ComingSoon title="Monitor & logs" />} />
+          <Route path="/anchors" element={<AnchorsPage />} />
+          <Route path="/data-entry" element={<DataEntryPage />} />
+          <Route path="/backtest" element={<BacktestPage />} />
+          <Route path="/monitor" element={<MonitorPage />} />
           <Route path="*" element={<Navigate to="/ipos" replace />} />
         </Routes>
       </Box>
