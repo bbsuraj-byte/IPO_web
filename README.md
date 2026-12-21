@@ -29,8 +29,9 @@ A local Streamlit dashboard and a scheduled monitor for Indian **mainboard IPOs*
 
 A React + Material UI front end (`web/`) with a FastAPI backend (`api/`) is replacing the
 Streamlit pages one at a time. It reads the same database and uses the same Python analysis code.
-The **IPOs** page is done (list, detail, all 9 tabs, light/dark theme toggle); the other pages still
-link to the Streamlit dashboard.
+All five pages are done: **IPOs** (list, detail, all 9 tabs), **Anchor investors**, **Data entry**,
+**Backtest** and **Monitor & logs**, with a light/dark theme toggle. The Streamlit dashboard still works
+alongside it.
 
 - Run `run_web.bat`, then open http://127.0.0.1:8000. FastAPI serves the API under `/api` and
   the built React app.
