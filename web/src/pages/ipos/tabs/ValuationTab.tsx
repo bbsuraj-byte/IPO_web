@@ -46,8 +46,8 @@ export default function ValuationTab({ ipoId }: TabProps) {
         <Alert severity="info">The RHP says there are no comparable listed peers, so valuation can't be benchmarked.</Alert>
       ) : v.peers ? (
         <>
-          <SimpleTable rows={v.peers} rowTone={(r) => (r.is_issuer ? "blue" : undefined)} cols={[
-            { key: "name", label: "Company" },
+          <SimpleTable rows={v.peers} itemLabel="companies" rowTone={(r) => (r.is_issuer ? "blue" : undefined)} cols={[
+            { key: "name", label: "Company", search: true, searchLabel: "company" },
             { key: "revenue", label: "Revenue", align: "right", render: (r) => (r.revenue == null ? "–" : fmtNum(r.revenue as number, 0)) },
             { key: "eps", label: "EPS", align: "right", render: (r) => (r.eps == null ? "–" : (r.eps as number).toFixed(2)) },
             { key: "pe", label: "P/E", align: "right", render: (r) => f1(r.pe as number | null) },

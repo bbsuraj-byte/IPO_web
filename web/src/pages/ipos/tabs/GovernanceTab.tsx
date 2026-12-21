@@ -41,8 +41,8 @@ export default function GovernanceTab({ ipoId }: TabProps) {
       <Typography variant="body2" sx={{ mb: 1.5 }}><b>How it's scored:</b> {data.note}</Typography>
       {data.litigation ? (
         <>
-          <SimpleTable rows={data.litigation} cols={[
-            { key: "who", label: "" },
+          <SimpleTable rows={data.litigation} itemLabel="cases" cols={[
+            { key: "who", label: "", search: true, searchLabel: "party (company, promoters, directors…)" },
             { key: "criminal", label: "Criminal", align: "right", render: (r) => red(r.criminal as number | null) },
             { key: "tax", label: "Tax", align: "right", render: (r) => fmt(r.tax as number | null) },
             { key: "regulatory", label: "Regulatory", align: "right", render: (r) => red(r.regulatory as number | null) },

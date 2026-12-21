@@ -37,9 +37,9 @@ export default function AnchorHistory({ name, investorId, title, onClose }: {
               <Metric label="Avg listing gain" value={signedPct(s.avg)} />
               <Metric label="Median listing gain" value={signedPct(s.median)} />
             </MetricRow>
-            <SimpleTable rows={ipos} maxHeight={360} cols={[
-              { key: "company_name", label: "IPO", render: (r) => shortName(r.company_name) },
-              { key: "listing_date", label: "Listed", render: (r) => when(r.listing_date) },
+            <SimpleTable rows={ipos} maxHeight={360} itemLabel="IPOs" cols={[
+              { key: "company_name", label: "IPO", render: (r) => shortName(r.company_name), search: true, searchLabel: "IPO" },
+              { key: "listing_date", label: "Listed", render: (r) => when(r.listing_date), search: (r) => when(r.listing_date), searchLabel: "listing date" },
               { key: "issue_price", label: "Issue ₹", align: "right" },
               { key: "listing_day_return_percent", label: "Listing gain", align: "right", render: (r) => <Gain v={r.listing_day_return_percent} /> },
               { key: "close_day1_return_percent", label: "Day-1 close", align: "right", render: (r) => <Gain v={r.close_day1_return_percent} /> },

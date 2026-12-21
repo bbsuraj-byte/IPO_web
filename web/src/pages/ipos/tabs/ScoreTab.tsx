@@ -47,11 +47,11 @@ export default function ScoreTab({ ipoId }: TabProps) {
         ]}
         margin={{ left: 10, right: 20, top: 10, bottom: 10 }} />
       <SimpleTable rows={parts} cols={[
-        { key: "label", label: "Part" },
+        { key: "label", label: "Part", search: true, searchLabel: "part" },
         { key: "points", label: "Points", align: "right",
           render: (r) => (r.points == null ? "data gap" : r.points.toFixed(1)) },
         { key: "max", label: "Max", align: "right" },
-        { key: "why", label: "Why" },
+        { key: "why", label: "Why", search: true, searchLabel: "reason" },
       ]} />
       <Caption>
         Score ({data.model_version}) = points earned ÷ points with data × 100. It measures demand, which is what predicted
@@ -61,10 +61,10 @@ export default function ScoreTab({ ipoId }: TabProps) {
 
       <SectionTitle>Checks (shown beside the score, not added to it)</SectionTitle>
       <SimpleTable rows={checks} cols={[
-        { key: "label", label: "Check" },
-        { key: "status", label: "Status", render: (r) => <Chip size="small" variant="outlined" label={r.status}
+        { key: "label", label: "Check", search: true, searchLabel: "check" },
+        { key: "status", label: "Status", search: true, searchLabel: "status", render: (r) => <Chip size="small" variant="outlined" label={r.status}
             color={CHECK_COLOR[r.status as keyof typeof CHECK_COLOR] ?? "default"} /> },
-        { key: "note", label: "Why" },
+        { key: "note", label: "Why", search: true, searchLabel: "reason" },
       ]} />
       <Caption>
         Valuation and litigation come from the RHP, which was analysed for only about 15 of the listed IPOs, too few to
@@ -74,12 +74,12 @@ export default function ScoreTab({ ipoId }: TabProps) {
 
       <SectionTitle>What the bands meant for past IPOs</SectionTitle>
       <SimpleTable rows={bands} cols={[
-        { key: "band", label: "Band", render: (r) => <BandChip band={r.band} /> },
+        { key: "band", label: "Band", render: (r) => <BandChip band={r.band} />, search: true, searchLabel: "band" },
         { key: "min", label: "Score", render: (r) => {
             const i = bands.indexOf(r);
             return i === 0 ? `${r.min} and above` : `${r.min} – ${bands[i - 1].min}`;
           } },
-        { key: "meaning", label: "Listing results (score at bidding close)" },
+        { key: "meaning", label: "Listing results (score at bidding close)", search: true, searchLabel: "listing results" },
       ]} />
       <Stack direction="row">
         <Button variant="outlined" startIcon={<Refresh />} onClick={recalc} disabled={busy}>

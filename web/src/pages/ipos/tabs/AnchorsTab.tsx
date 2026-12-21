@@ -101,16 +101,16 @@ export default function AnchorsTab({ ipoId }: TabProps) {
         </>
       )}
       <Typography variant="body2" sx={{ mt: 1 }}>👆 <b>Click an anchor</b> to see every IPO it anchored and the listing gains.</Typography>
-      <SimpleTable rows={allocs} maxHeight={480} selected={pick} onRowClick={(_r, i) => setPick(i)}
+      <SimpleTable rows={allocs} maxHeight={480} itemLabel="anchors" selected={pick} onRowClick={(_r, i) => setPick(i)}
         rowTone={(r) => TYPE_TONE[r.type as string]}
         cols={[
-          { key: "type", label: "Type", render: (r) => TYPE_LABEL[r.type as string] },
-          { key: "disclosed_investor_name", label: "Investor (as disclosed)" },
+          { key: "type", label: "Type", render: (r) => TYPE_LABEL[r.type as string], search: (r) => TYPE_LABEL[r.type as string], searchLabel: "type" },
+          { key: "disclosed_investor_name", label: "Investor (as disclosed)", search: true, searchLabel: "investor name" },
           { key: "allocation_amount", label: "Amount ₹ cr", align: "right",
             render: (r) => (r.allocation_amount ? (Number(r.allocation_amount) / 1e7).toFixed(2) : "–") },
           { key: "allocation_percent", label: "% of book", align: "right",
             render: (r) => (r.allocation_percent != null ? Number(r.allocation_percent).toFixed(2) : "–") },
-          { key: "verification_status", label: "Data quality" },
+          { key: "verification_status", label: "Data quality", search: true, searchLabel: "data quality" },
         ]} />
       {picked && (
         <AnchorHistory key={pick} name={picked.disclosed_investor_name}

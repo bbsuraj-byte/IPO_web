@@ -77,8 +77,8 @@ export default function OfferTab({ ipoId }: TabProps) {
       ) : (
         <>
           <SimpleTable rows={ob.rows} cols={[
-            { key: "object", label: "Use" },
-            { key: "category", label: "Type" },
+            { key: "object", label: "Use", search: true, searchLabel: "use of money" },
+            { key: "category", label: "Type", search: true, searchLabel: "type" },
             { key: "amount_cr", label: "₹ crore", align: "right",
               render: (r: Json) => (r.amount_cr == null ? "not fixed yet" : r.amount_cr.toFixed(1)) },
             { key: "pct", label: "% of fresh issue", align: "right",

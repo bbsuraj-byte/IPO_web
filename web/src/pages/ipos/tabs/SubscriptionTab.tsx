@@ -80,11 +80,11 @@ export default function SubscriptionTab({ ipoId }: TabProps) {
 
       <SectionTitle>All days</SectionTitle>
       {snaps.length > 1 && <TimeLines points={snaps} keys={CATS.filter((c) => c.key !== "shni")} />}
-      <SimpleTable rows={[...snaps].reverse()} maxHeight={420} cols={[
-        { key: "timestamp", label: "Time", render: (r) => when(r.timestamp) },
+      <SimpleTable rows={[...snaps].reverse()} maxHeight={420} itemLabel="snapshots" cols={[
+        { key: "timestamp", label: "Time", render: (r) => when(r.timestamp), search: (r) => when(r.timestamp), searchLabel: "date/time" },
         ...CATS.map((c) => ({ key: c.key, label: c.label, align: "right" as const, render: (r: Json) => times(r[c.key]) })),
         { key: "employee", label: "Employee", align: "right", render: (r) => times(r.employee) },
-        { key: "source", label: "Source" },
+        { key: "source", label: "Source", search: true, searchLabel: "source" },
       ]} />
     </>
   );
