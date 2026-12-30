@@ -33,6 +33,12 @@ All five pages are done: **IPOs** (list, detail, all 9 tabs), **Anchor investors
 **Backtest** and **Monitor & logs**, with a light/dark theme toggle. The Streamlit dashboard still works
 alongside it.
 
+**My applications** (web app only) is a log of the IPOs you applied for: account, category, lots,
+allotment result and sell price. Each entry records what the app said when you applied (band,
+score, expected listing gain), and the page shows your profit, how your exits compared with selling at
+the listing-day open, and whether the IPOs you applied for or skipped did better, band by band.
+Stored in the `my_application` table of the local database, which is never committed.
+
 - Run `run_web.bat`, then open http://127.0.0.1:8000. FastAPI serves the API under `/api` and
   the built React app.
 - Building the front end needs Node.js 20+ (only for building): `cd web`, `npm install`,

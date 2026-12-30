@@ -23,8 +23,9 @@ OPEN THE DASHBOARD
 
 DAILY CHECK (already set up)
   Windows Task Scheduler task "IPO Intelligence Daily Monitor" runs
-  daily_monitor.py every day at 8:00 AM and 5:30 PM (runs on next wake/login
-  if missed). The 5:30 PM run records each day's closing subscription.
+  daily_monitor.py Monday-Friday at 8:00 AM and 5:30 PM (runs on next
+  wake/login if missed; nothing runs at weekends - Monday 8:00 AM picks up
+  anything published over the weekend). The 5:30 PM run records each day's closing subscription.
   A second task, "IPO Intelligence Hourly Subscription (bidding hours)", fetches
   only subscription every hour 10:50 AM - 3:50 PM on weekdays. On the last
   bidding day this gives the closing-day trend (IPO > Subscription tab: how fast

@@ -57,7 +57,7 @@ echo.
 
 rem ---------------------------------------------------------- 5. daily schedule
 echo [5/5] Daily automatic update
-echo       Runs the monitor every day at 8:00 AM and 5:30 PM, plus a quick
+echo       Runs the monitor on weekdays at 8:00 AM and 5:30 PM, plus a quick
 echo       subscription update every hour 10:50 AM - 3:50 PM on weekdays
 echo       (the PC must be on and you must be logged in; missed runs start on next login).
 choice /c YN /m "      Set up the daily schedule now"
@@ -66,8 +66,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command ^
   "$d = '%ROOT%';" ^
   "$q = [char]34;" ^
   "$a = New-ScheduledTaskAction -Execute (Join-Path $d '.venv\Scripts\python.exe') -Argument ($q + (Join-Path $d 'daily_monitor.py') + $q) -WorkingDirectory $d;" ^
-  "$t1 = New-ScheduledTaskTrigger -Daily -At 8:00am;" ^
-  "$t2 = New-ScheduledTaskTrigger -Daily -At 5:30pm;" ^
+  "$t1 = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Monday,Tuesday,Wednesday,Thursday,Friday -At 8:00am;" ^
+  "$t2 = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Monday,Tuesday,Wednesday,Thursday,Friday -At 5:30pm;" ^
   "$s = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 30) -ExecutionTimeLimit (New-TimeSpan -Hours 2);" ^
   "Register-ScheduledTask -TaskName 'IPO Intelligence Daily Monitor' -Action $a -Trigger $t1,$t2 -Settings $s -Force | Out-Null;" ^
   "$a2 = New-ScheduledTaskAction -Execute (Join-Path $d '.venv\Scripts\python.exe') -Argument ($q + (Join-Path $d 'daily_monitor.py') + $q + ' --subscription-only') -WorkingDirectory $d;" ^
@@ -79,7 +79,7 @@ if errorlevel 1 (
     echo       Could not create the scheduled tasks. You can still use the
     echo       "Run monitor now" button in the dashboard.
 ) else (
-    echo       Scheduled tasks created: daily monitor 8:00 AM + 5:30 PM,
+    echo       Scheduled tasks created: monitor 8:00 AM + 5:30 PM on weekdays,
     echo       and subscription-only every hour 10:50 AM - 3:50 PM on weekdays (closing-day trend^).
 )
 :skip_task

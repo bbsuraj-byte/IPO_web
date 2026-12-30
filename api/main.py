@@ -17,7 +17,7 @@ from fastapi.responses import FileResponse        # noqa: E402
 from fastapi.staticfiles import StaticFiles       # noqa: E402
 
 from api import (routes_anchors, routes_backtest, routes_data_entry, routes_ipos,  # noqa: E402
-                 routes_monitor)
+                 routes_monitor, routes_my_apps)
 from database import init_db                      # noqa: E402
 
 @asynccontextmanager
@@ -36,6 +36,7 @@ app.include_router(routes_anchors.router)
 app.include_router(routes_data_entry.router)
 app.include_router(routes_backtest.router)
 app.include_router(routes_monitor.router)
+app.include_router(routes_my_apps.router)
 
 
 @app.get("/api/health")

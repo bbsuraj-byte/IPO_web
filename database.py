@@ -242,8 +242,38 @@ CREATE TABLE IF NOT EXISTS rhp_analysis (
 """
 
 
+MY_APPS_SCHEMA = """
+-- Your own IPO applications (My applications page). Written only by you; the monitor never touches it.
+-- The *_at_apply columns record what the app said when you applied, so you can later see
+-- whether following its bands helped.
+CREATE TABLE IF NOT EXISTS my_application (
+    app_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ipo_id INTEGER NOT NULL REFERENCES ipo(ipo_id) ON DELETE CASCADE,
+    account TEXT DEFAULT 'Self',        -- whose PAN / demat (Self, Spouse, ...)
+    category TEXT DEFAULT 'Retail',     -- Retail | Small HNI | Big HNI | Employee | Shareholder
+    applied_on TEXT,
+    lots_applied INTEGER,
+    bid_price REAL,
+    allotment TEXT DEFAULT 'pending',   -- pending | allotted | not_allotted | withdrawn
+    lots_allotted INTEGER,
+    sell_date TEXT,
+    sell_price REAL,
+    charges REAL,                       -- brokerage, taxes etc. (optional, rupees)
+    score_at_apply REAL,
+    band_at_apply TEXT,
+    expected_at_apply REAL,
+    snapshot_at_apply TEXT,             -- time of the score / subscription figures used
+    model_at_apply TEXT,
+    notes TEXT,
+    created_at TEXT,
+    updated_at TEXT
+);
+"""
+
+
 def _migrate(conn):
     conn.executescript(RHP_SCHEMA)
+    conn.executescript(MY_APPS_SCHEMA)
     for table, cols in MIGRATIONS.items():
         have = {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}
         for col, typ in cols.items():

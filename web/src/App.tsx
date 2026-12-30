@@ -11,6 +11,7 @@ import Anchor from "@mui/icons-material/Anchor";
 import EditNote from "@mui/icons-material/EditNote";
 import Insights from "@mui/icons-material/Insights";
 import MonitorHeart from "@mui/icons-material/MonitorHeart";
+import AssignmentTurnedIn from "@mui/icons-material/AssignmentTurnedIn";
 import DarkMode from "@mui/icons-material/DarkMode";
 import LightMode from "@mui/icons-material/LightMode";
 import SwapHoriz from "@mui/icons-material/SwapHoriz";
@@ -24,10 +25,12 @@ import AnchorsPage from "./pages/anchors/AnchorsPage";
 import DataEntryPage from "./pages/data-entry/DataEntryPage";
 import BacktestPage from "./pages/backtest/BacktestPage";
 import MonitorPage from "./pages/monitor/MonitorPage";
+import MyApplicationsPage from "./pages/my-applications/MyApplicationsPage";
 
 const DRAWER = 236;
 const NAV = [
   { path: "/ipos", label: "IPOs", icon: <ShowChart /> },
+  { path: "/my-applications", label: "My applications", icon: <AssignmentTurnedIn /> },
   { path: "/anchors", label: "Anchor investors", icon: <Anchor /> },
   { path: "/data-entry", label: "Data entry", icon: <EditNote /> },
   { path: "/backtest", label: "Backtest", icon: <Insights /> },
@@ -132,6 +135,7 @@ export default function App() {
           <Route path="/data-entry" element={<DataEntryPage />} />
           <Route path="/backtest" element={<BacktestPage />} />
           <Route path="/monitor" element={<MonitorPage />} />
+          <Route path="/my-applications" element={<MyApplicationsPage />} />
           <Route path="*" element={<Navigate to="/ipos" replace />} />
         </Routes>
       </Box>

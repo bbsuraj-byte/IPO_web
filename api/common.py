@@ -62,8 +62,10 @@ def get_ipo(ipo_id: int) -> dict:
 
 
 def listing_sig() -> tuple:
-    r = one("SELECT COUNT(*) AS n, MAX(listing_date) AS d FROM listing_result")
-    return (r["n"], r["d"])
+    # the sum of returns makes a corrected listing price (same count and date) refresh the caches too
+    r = one("SELECT COUNT(*) AS n, MAX(listing_date) AS d, "
+            "ROUND(SUM(COALESCE(listing_day_return_percent, 0)), 4) AS s FROM listing_result")
+    return (r["n"], r["d"], r["s"])
 
 
 def nse_page(sym: str) -> str:

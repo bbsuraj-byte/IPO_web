@@ -91,9 +91,18 @@ def fetch_anchor_report(conn, ipo: dict, use_ocr=True, alerts=True) -> str:
     _record(conn, ipo["ipo_id"], url=url, local_path=str(local), status=status, method=method,
             rows_parsed=q["rows"], rows_checked=q["checked"], pct_total=q["pct_total"],
             message=f"{res['inserted']} new rows; matched {res['matched']}; suggested {res['suggested']}")
+    # an anchor book adds up to ~100%; far off means rows were misread (usually OCR)
+    bad_total = rows and not (90 <= (q["pct_total"] or 0) <= 110)
+    if bad_total and alerts:
+        from database import add_alert
+        add_alert(conn, "anchor_check",
+                  f"{ipo.get('company_name') or sym}: anchor rows add up to {q['pct_total']}% of the anchor "
+                  f"book (should be ~100%) - check against the PDF and re-enter on the Data entry page",
+                  ipo["ipo_id"])
     return (f"{sym}: {status} via {method}, {q['rows']} rows ({q['checked']} reconciled, "
             f"{q['pct_total']}% of anchor book), watchlist matched {res['matched'] or '-'}, "
-            f"suggested {res['suggested'] or '-'}")
+            f"suggested {res['suggested'] or '-'}"
+            + (" - CHECK: total should be ~100%, rows were probably misread" if bad_total else ""))
 
 
 def collect_current(conn) -> list[str]:

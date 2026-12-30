@@ -1,5 +1,6 @@
-import { useSearchParams } from "react-router-dom";
-import { Box, Card, Divider, Link, Stack, Tab, Tabs, Typography } from "@mui/material";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { Box, Button, Card, Divider, Link, Stack, Tab, Tabs, Typography } from "@mui/material";
+import AssignmentTurnedIn from "@mui/icons-material/AssignmentTurnedIn";
 import Business from "@mui/icons-material/Business";
 import ReportProblem from "@mui/icons-material/ReportProblem";
 import TrackChanges from "@mui/icons-material/TrackChanges";
@@ -105,6 +106,7 @@ function BusinessCard({ b }: { b: Json }) {
 
 export default function IpoDetail({ ipoId }: { ipoId: number }) {
   const [sp, setSp] = useSearchParams();
+  const nav = useNavigate();
   const tab = Math.max(0, TABS.findIndex((x) => x.key === sp.get("tab")));
   const setTab = (i: number) => setSp((p) => { const n = new URLSearchParams(p); n.set("tab", TABS[i].key); return n; }, { replace: true });
   const { data: o, isLoading, error } = useApi<Json>(`/api/ipos/${ipoId}`);
@@ -116,7 +118,13 @@ export default function IpoDetail({ ipoId }: { ipoId: number }) {
 
   return (
     <Box>
-      <Typography variant="h5" sx={{ mb: 0.5 }}>{ipo.company_name}</Typography>
+      <Stack direction="row" sx={{ alignItems: "center", gap: 1.5, flexWrap: "wrap", mb: 0.5 }}>
+        <Typography variant="h5" sx={{ flexGrow: 1 }}>{ipo.company_name}</Typography>
+        <Button size="small" variant="outlined" startIcon={<AssignmentTurnedIn />}
+          onClick={() => nav(`/my-applications?ipo=${ipoId}`)}>
+          Log my application
+        </Button>
+      </Stack>
       {o.links && (
         <Stack direction="row" spacing={2} sx={{ mb: 2, flexWrap: "wrap" }}>
           <Link href={o.links.nse} target="_blank" rel="noreferrer">NSE issue page</Link>
